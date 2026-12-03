@@ -61,7 +61,7 @@
   <g id="candles"></g>
 </svg>
 
-<p class="status" id="status" aria-live="polite">Klik op de kaarsjes om ze aan te steken 🕯️</p>
+<p class="status" id="status" aria-live="polite">Klik op de kaarsjes om ze aan te steken</p>
 <p class="wish" id="wish">Alle twintig branden! Doe een wens, Norea, en blaas ze uit. Op naar een prachtig nieuw jaar vol avontuur. 💛<br><br><button id="blow">Blaas uit 🌬️</button></p>
 <footer>Met veel liefde gebakken ✨<br>mama - papa - jantien - jules</footer>
 
@@ -139,7 +139,7 @@ function update() {
     wish.classList.add('show');
     confetti();
   } else {
-    status.innerHTML = lit ? `<b>${lit} / 20</b> kaarsjes branden` : 'Klik op de kaarsjes om ze aan te steken 🕯️';
+    status.innerHTML = lit ? `<b>${lit} / 20</b> kaarsjes branden` : 'Klik op de kaarsjes om ze aan te steken';
     wish.classList.remove('show');
   }
 }
