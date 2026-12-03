@@ -44,6 +44,9 @@
   .guestbook input:focus, .guestbook textarea:focus { outline:2px solid #3fb0c4; border-color:transparent }
   .guestbook form button { justify-self:end }
   .guestbook form button:disabled { opacity:.6; cursor:wait }
+  [hidden] { display:none !important }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; opacity:0 }
+  .wishes-title { font-family:'Dancing Script', cursive; font-size:1.9rem; color:var(--pink); text-align:center; margin-top:2rem }
   .form-msg { font-size:.9rem; min-height:1.3em; color:var(--gold) }
   .wishes { list-style:none; padding:0; margin:1.5rem 0 0; display:grid; gap:.8rem }
   .wishes li { background:#3fb0c4; color:#10343a; border-radius:16px; padding:1rem 1.2rem; position:relative; box-shadow:0 6px 18px rgba(0,0,0,.2) }
@@ -78,14 +81,16 @@
 
 <p class="status" id="status" aria-live="polite">Klik op de kaarsjes om ze aan te steken</p>
 <p class="wish" id="wish">Alle twintig branden! Doe een wens Norea en blaas ze uit.<br>Op naar een prachtig nieuw jaar vol avontuur!<br><br><button id="blow">Blaas uit 🌬️</button></p>
-<section class="guestbook" aria-labelledby="gb-title">
+<section class="guestbook" id="guestbook" aria-labelledby="gb-title" hidden>
   <h2 id="gb-title">Dit is mijn wens voor Norea</h2>
   <form id="wish-form">
     <label>Je naam <input name="name" maxlength="40" required autocomplete="name"></label>
     <label>Je wens <textarea name="wish" maxlength="500" required></textarea></label>
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="form-msg" id="form-msg" aria-live="polite"></p>
     <button type="submit">Verstuur mijn wens</button>
   </form>
+  <h3 class="wishes-title" id="wishes-title" hidden>Alle wensen voor Norea</h3>
   <ul class="wishes" id="wishes"></ul>
 </section>
 <footer>Met veel liefde gebakken ✨<br>mama - papa - jantien - jules</footer>
@@ -222,15 +227,33 @@ function confetti() {
   })();
 }
 
-// guestbook: wishes stored via /api/wishes
-const list = document.getElementById('wishes'), form = document.getElementById('wish-form'), msg = document.getElementById('form-msg');
-function addWish({ name, wish }, top) {
+// guestbook: blow out all 20 candles once -> server sets a cookie -> form + all wishes, also on later visits.
+// ponytail: blowing out is client-side, so a determined bot can still call PUT; honeypot + rate limit guard the writes
+const gb = document.getElementById('guestbook'), list = document.getElementById('wishes'), form = document.getElementById('wish-form'), msg = document.getElementById('form-msg');
+function addWish({ name, wish }) {
   const li = document.createElement('li'), p = document.createElement('p'), by = document.createElement('div');
   p.textContent = wish; by.className = 'by'; by.textContent = '– ' + name;
   li.append(p, by);
-  top ? list.prepend(li) : list.append(li);
+  list.append(li);
 }
-fetch('/api/wishes').then(r => r.ok ? r.json() : []).then(ws => ws.forEach(w => addWish(w))).catch(() => {});
+async function showWishes() {
+  const r = await fetch('/api/wishes');
+  if (!r.ok) return false;
+  list.replaceChildren();
+  (await r.json()).forEach(addWish);
+  document.getElementById('wishes-title').hidden = false;
+  return true;
+}
+function openGuestbook() {
+  gb.hidden = false;
+  gb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+showWishes().then(ok => { if (ok) gb.hidden = false; });
+document.getElementById('blow').addEventListener('click', async () => {
+  await fetch('/api/wishes', { method: 'PUT' }).catch(() => {});
+  await showWishes();
+  setTimeout(openGuestbook, 20 * 60 + 300);
+});
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const btn = form.querySelector('button');
@@ -239,7 +262,9 @@ form.addEventListener('submit', async e => {
     const r = await fetch('/api/wishes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || 'Er ging iets mis');
-    addWish(data, true); form.reset(); msg.textContent = 'Dank je, je wens is verstuurd 💐';
+    form.reset();
+    await showWishes();
+    msg.textContent = 'Dank je, je wens staat erbij 💐';
   } catch (err) { msg.textContent = err.message === 'Failed to fetch' ? 'Er ging iets mis, probeer opnieuw' : err.message; }
   btn.disabled = false;
 });
