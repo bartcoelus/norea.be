@@ -35,6 +35,21 @@
   .wish { font-family:Roboto, sans-serif; font-style:italic; font-size:clamp(1.2rem, 3vw, 1.6rem); max-width:36rem; padding:0 1rem 2rem; opacity:0; transform:translateY(10px); transition:all .8s }
   .wish.show { opacity:1; transform:none }
   button { font:inherit; color:var(--night); background:var(--gold); border:0; border-radius:99px; padding:.6rem 1.3rem; cursor:pointer; font-weight:700 }
+  .guestbook { width:min(92vw, 640px); margin:2rem auto 0; text-align:left }
+  .guestbook h2 { font-family:'Dancing Script', cursive; font-size:2.4rem; color:var(--pink); text-align:center; margin-bottom:1rem }
+  .guestbook form { display:grid; gap:.7rem; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:18px; padding:1.2rem }
+  .guestbook label { font-size:.85rem; opacity:.8; display:grid; gap:.3rem }
+  .guestbook input, .guestbook textarea { font:inherit; color:var(--cream); background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:.6rem .8rem }
+  .guestbook textarea { min-height:5.5rem; resize:vertical }
+  .guestbook input:focus, .guestbook textarea:focus { outline:2px solid #3fb0c4; border-color:transparent }
+  .guestbook form button { justify-self:end }
+  .guestbook form button:disabled { opacity:.6; cursor:wait }
+  .form-msg { font-size:.9rem; min-height:1.3em; color:var(--gold) }
+  .wishes { list-style:none; padding:0; margin:1.5rem 0 0; display:grid; gap:.8rem }
+  .wishes li { background:#3fb0c4; color:#10343a; border-radius:16px; padding:1rem 1.2rem; position:relative; box-shadow:0 6px 18px rgba(0,0,0,.2) }
+  .wishes li::before { content:'✿'; position:absolute; top:.5rem; right:.8rem; color:#fffaf0; font-size:1.3rem }
+  .wishes p { white-space:pre-wrap; margin-bottom:.4rem; font-size:1.05rem }
+  .wishes .by { font-family:'Dancing Script', cursive; font-weight:700; font-size:1.3rem }
   footer { margin-top:auto; padding:2rem; font-size:.8rem; opacity:.5 }
   canvas { position:fixed; inset:0; pointer-events:none }
   @media (prefers-reduced-motion: reduce) { .lit .flame { animation:none } }
@@ -63,6 +78,16 @@
 
 <p class="status" id="status" aria-live="polite">Klik op de kaarsjes om ze aan te steken</p>
 <p class="wish" id="wish">Alle twintig branden! Doe een wens Norea en blaas ze uit.<br>Op naar een prachtig nieuw jaar vol avontuur!<br><br><button id="blow">Blaas uit 🌬️</button></p>
+<section class="guestbook" aria-labelledby="gb-title">
+  <h2 id="gb-title">Dit is mijn wens voor Norea</h2>
+  <form id="wish-form">
+    <label>Je naam <input name="name" maxlength="40" required autocomplete="name"></label>
+    <label>Je wens <textarea name="wish" maxlength="500" required></textarea></label>
+    <p class="form-msg" id="form-msg" aria-live="polite"></p>
+    <button type="submit">Verstuur mijn wens</button>
+  </form>
+  <ul class="wishes" id="wishes"></ul>
+</section>
 <footer>Met veel liefde gebakken ✨<br>mama - papa - jantien - jules</footer>
 
 <script>
@@ -196,6 +221,28 @@ function confetti() {
     if (parts.length) raf = requestAnimationFrame(tick);
   })();
 }
+
+// guestbook: wishes stored via /api/wishes
+const list = document.getElementById('wishes'), form = document.getElementById('wish-form'), msg = document.getElementById('form-msg');
+function addWish({ name, wish }, top) {
+  const li = document.createElement('li'), p = document.createElement('p'), by = document.createElement('div');
+  p.textContent = wish; by.className = 'by'; by.textContent = '– ' + name;
+  li.append(p, by);
+  top ? list.prepend(li) : list.append(li);
+}
+fetch('/api/wishes').then(r => r.ok ? r.json() : []).then(ws => ws.forEach(w => addWish(w))).catch(() => {});
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = form.querySelector('button');
+  btn.disabled = true; msg.textContent = '';
+  try {
+    const r = await fetch('/api/wishes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Er ging iets mis');
+    addWish(data, true); form.reset(); msg.textContent = 'Dank je, je wens is verstuurd 💐';
+  } catch (err) { msg.textContent = err.message === 'Failed to fetch' ? 'Er ging iets mis, probeer opnieuw' : err.message; }
+  btn.disabled = false;
+});
 </script>
 </body>
 </html>
